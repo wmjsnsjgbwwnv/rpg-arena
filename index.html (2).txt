@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>РПГ Арена</title>
+  <style>
+    body { background:#1a1a2e; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; font-family:monospace; user-select:none; overflow:hidden; }
+    .menu-panel { background:#16213e; border:4px solid #e94560; border-radius:12px; padding:15px; text-align:center; color:white; width:330px; max-height:95vh; overflow-y:auto; }
+    .char-options { display:flex; flex-direction:column; gap:4px; margin:5px 0; }
+    .btn-char { background:#0f3460; padding:8px; color:white; border:none; border-radius:6px; cursor:pointer; font-size:11px; }
+    .btn-char.locked { background:#222; color:#666; border:1px dashed #444; }
+    .btn-char.unlocked { background:#0f3460; color:white; border:1px solid #2ecc71; }
+    .btn-char.selected { background:#2ecc71; color:white; font-weight:bold; box-shadow: 0 0 8px #2ecc71; }
+    .menu-shop { margin:8px 0; background:#0f3460; border-radius:8px; padding:6px; border:1px solid #e94560; }
+    .shop-item-btn { background:#ffaa00; color:black; border:none; padding:10px; width:100%; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; }
+    .inventory-grid { display:grid; grid-template-columns: 1fr 1fr; gap:4px; margin-top:6px; }
+    .inv-slot { background:#222; color:#444; border:1px solid #333; padding:6px 2px; font-size:10px; border-radius:4px; cursor:default; }
+    .inv-slot.unlocked { background:#16213e; color:#fff; border-color:#00ffff; cursor:pointer; }
+    .inv-slot.equipped { background:#2ecc71; color:#fff; border-color:#fff; font-weight:bold; box-shadow:0 0 6px #2ecc71; }
+    .balance-info { margin:5px 0; font-size:16px; font-weight:bold; }
+    .leaderboard { margin-top:5px; background:#0f3460; border:2px solid #ffd700; border-radius:8px; padding:4px; }
+    .leaderboard ol { text-align:left; color:#fff; font-size:11px; }
+    .ui-panel { color:#fff; font-size:16px; font-weight:bold; display:flex; justify-content:space-between; background:#16213e; padding:8px; border-radius:6px; margin-bottom:5px; }
+    .layout { display:flex; gap:10px; }
+    canvas { border:4px solid #e94560; background:#111; cursor: crosshair; }
+    .shop-panel { display:flex; flex-direction:column; gap:10px; }
+    .shop-panel button { background:#e94560; color:white; border:none; padding:10px; font-weight:bold; border-radius:4px; cursor:pointer; font-size:12px; }
+    .btn-ach { background: #1a252f; border: 1px solid #2ecc71; color: #fff; padding: 4px; font-size: 10px; border-radius: 4px; cursor: pointer; text-align: left; margin-bottom:4px; width:100%; }
+    .btn-ach.done { background: #2ecc71; color: #000; font-weight: bold; cursor: default; }
+    .btn-ach.lock { background: #222; border-color: #444; color: #666; cursor: default; }
+  </style>
+</head>
+<body>
+
+<div id="character-select" class="menu-panel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  <h2>РПГ АРЕНА: КУЗНИЦА И МОНСТРЫ</h2>
+  <div class="balance-info">Твой банк: <b id="bank-gold" style="color:#ffd700">0</b> 💰</div>
+
+  <div class="menu-shop">
+    <div style="font-weight: bold; color: #5dade2; margin-bottom: 5px;">👥 МАГАЗИН ПЕРСОНАЖЕЙ:</div>
+    <div class="char-options">
+      <button class="btn-char" onclick="selectCharacter('ranger')">🤠 СЛЕДОПЫТ</button>
+      <button class="btn-char" onclick="selectCharacter('hephaestus')">💪 РЫЦАРЬ</button>
+      <button id="btn-leone" class="btn-char locked" onclick="buyC()">👤 АССАСИН (20 💰)</button>
+    </div>
+  </div>
+
+  <div class="menu-shop">
+    <div style="font-weight: bold; color: #f4d03f; margin-bottom: 5px;">✨ ГАРДЕРОБ СКИНОВ:</div>
+    <button id="btn-gold-skin" class="btn-char locked" title="Дает скорость" onclick="buyG()">✨ ЗОЛОТОЙ СКИН (500 💰)</button>
+  </div>
+
+  <div class="menu-shop">
+    <div style="font-weight: bold; color: #e94560; margin-bottom: 5px;">🗺️ ВЫБОР КАРТЫ:</div>
+    <div class="char-options">
+      <button id="map-forest" class="btn-char selected" onclick="selectMap('forest')">🌲 ЛЕСНАЯ ГЛУШЬ</button>
+      <button id="map-desert" class="btn-char" onclick="selectMap('desert')">🏜️ ВЫЖЖЕННАЯ ПУСТЫНЯ</button>
+      <button id="map-hell" class="btn-char" onclick="selectMap('hell')">🌋 АДСКОЕ ПЕКЛО (x2 💰)</button>
+    </div>
+  </div>
+
+  <div class="menu-shop">
+    <button class="shop-item-btn" onclick="openLootbox()">❓ ОТКРЫТЬ ЛАКИ-БЛОК (15 💰)</button>
+    <div style="margin-top: 8px; font-weight: bold; color: #52be80;">🧪 ТВОИ РАСХОДНИКИ:</div>
+    <div style="font-size: 12px; color: #fff; margin: 4px 0;">⚡ Зелья: <span id="lobby-potions" style="color:#00ffff;">0</span> | 🌟 Тотемы: <span id="lobby-totems" style="color:#f1c40f;">0</span></div>
+    <div style="margin-top: 10px; font-weight: bold; color: #ffaa00;">🎒 ТВОЙ ИНВЕНТАРЬ:</div>
+    <div class="inventory-grid">
+      <button id="inv-w-wood" class="inv-slot" onclick="equipItem('weapon', 'wood')">🪵 Дер. меч</button>
+      <button id="inv-w-diamond" class="inv-slot" onclick="equipItem('weapon', 'diamond')">💎 Алм. меч</button>
+      <button id="inv-s-wood" class="inv-slot" onclick="equipItem('shield', 'wood')">🪵 Дер. щит</button>
+      <button id="inv-s-diamond" class="inv-slot" onclick="equipItem('shield', 'diamond')">💎 Алм. щит</button>
+      <button id="inv-a-wood" class="inv-slot" onclick="equipItem('armor', 'wood')">🪵 Дер. нагрудник</button>
+      <button id="inv-a-diamond" class="inv-slot" onclick="equipItem('armor', 'diamond')">💎 Алм. нагрудник</button>
+    </div>
+  </div>
+
+  <div class="menu-shop" style="border-color: #2ecc71;">
+    <div style="font-weight: bold; color: #2ecc71; margin-bottom: 5px;">🏆 ДОСТИЖЕНИЯ:</div>
+    <div id="achievements-box"></div>
+  </div>
+  
+  <button class="shop-item-btn" style="background:#2ecc71; color:white; font-size:16px;" onclick="startGame()">⚔️ НАЧАТЬ БОЙ</button>
+  <div class="leaderboard"><h3>🏆 РЕКОРДЫ</h3><ol id="leaderboard-list"></ol></div>
+</div>
+
+<div id="game-interface" style="display: none;">
+  <div class="ui-panel">
+    <div>❤️ <span id="hp">100</span>%</div>
+    <div style="color:#ffd700">💰 <span id="score">0</span></div>
+    <div>⚡ УЛЬТА: <span id="ulta-status">0%</span></div>
+    <div>🧟 ВОЛНА: <span id="wave-counter">1</span></div>
+  </div>
+  <div id="battle-buffs" style="color:#00ffff; font-size:11px; text-align:center; font-weight:bold; background:#0f3460; padding:2px; border-radius:4px; margin-bottom:4px; display:none;"></div>
+  <div class="layout">
+    <canvas id="game" width="400" height="300"></canvas>
+    <div class="shop-panel">
+      <button id="up-speed" onclick="buyUpgrade('speed')">⚡ Скорость (0/3)</button>
+      <button id="up-hp" onclick="buyUpgrade('hp')">❤️ Хил (0/3)</button>
+      <button id="up-damage" onclick="buyUpgrade('damage')">🔥 Урон (0/3)</button>
+      <button onclick="eGm(true)" style="background:#555;">🏳️ Сбежать</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
